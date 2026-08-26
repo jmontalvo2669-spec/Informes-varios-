@@ -1,0 +1,2149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Tecknologistic · Control de Combustible en Campo</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+  :root{
+    --guinda:#A93B3C;
+    --guinda-dark:#7E2C2D;
+    --guinda-light:#F7E9E9;
+    --guinda-lighter:#FBF3F3;
+    --white:#FFFFFF;
+    --grey-900:#2A2A2A;
+    --grey-700:#444444;
+    --grey-500:#767676;
+    --grey-300:#D9D9D9;
+    --grey-100:#F2F2F2;
+    --green:#1E7A34;
+    --green-bg:#E4F5E8;
+    --yellow:#8A6D00;
+    --yellow-bg:#FFF6DA;
+    --red:#B3261E;
+    --red-bg:#FBE9E8;
+    --radius:10px;
+    --font-display:'Source Serif 4', Georgia, 'Times New Roman', serif;
+    --font-ui:'Source Serif 4', Georgia, 'Times New Roman', serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--grey-100);
+    font-family:var(--font-ui);
+    color:var(--grey-900);
+    -webkit-font-smoothing:antialiased;
+    padding-bottom:40px;
+  }
+  .app{max-width:720px;margin:0 auto;background:var(--white);min-height:100vh;box-shadow:0 0 24px rgba(0,0,0,0.06);}
+
+  /* Header */
+  .topbar{
+    background:linear-gradient(135deg,var(--guinda) 0%, var(--guinda-dark) 100%);
+    color:var(--white);
+    padding:18px 18px 16px;
+  }
+  .topbar .brand{font-size:20px;font-weight:700;letter-spacing:0.3px;}
+  .topbar .sub{font-size:12.5px;opacity:0.92;margin-top:2px;}
+  .doc-control{
+    display:flex; gap:14px; margin-top:12px; font-size:10.5px; opacity:0.85; flex-wrap:wrap;
+  }
+  .doc-control span b{font-weight:700; opacity:1;}
+
+  /* Progress */
+  .progress-wrap{padding:14px 18px 6px;}
+  .progress-track{height:8px;border-radius:6px;background:var(--grey-200,#eee);background:var(--grey-300);overflow:hidden;}
+  .progress-fill{height:100%;background:var(--guinda);border-radius:6px;transition:width .35s ease;}
+  .progress-label{font-size:11.5px;color:var(--grey-500);margin-top:6px;display:flex;justify-content:space-between;}
+
+  /* Sections */
+  .section{padding:16px 18px;}
+  .section-title{
+    font-size:13px;font-weight:700;color:var(--guinda);
+    text-transform:uppercase;letter-spacing:0.6px;
+    margin:0 0 4px;
+  }
+  .section-hint{font-size:12px;color:var(--grey-500);margin:0 0 12px;line-height:1.45;}
+
+  /* Scan cards */
+  .scan-grid{display:flex;flex-direction:column;gap:10px;}
+  .scan-card{
+    border:1px solid var(--grey-300);
+    border-radius:var(--radius);
+    padding:12px 14px;
+    display:flex;align-items:center;gap:12px;
+    background:var(--white);
+    transition:border-color .2s, background .2s;
+  }
+  .scan-card.has-items{border-color:var(--guinda); background:var(--guinda-lighter);}
+  .scan-icon{
+    width:42px;height:42px;border-radius:9px;
+    background:var(--guinda-light); color:var(--guinda);
+    display:flex;align-items:center;justify-content:center;
+    font-size:19px; flex-shrink:0; font-weight:700;
+  }
+  .scan-card.has-items .scan-icon{background:var(--guinda);color:var(--white);}
+  .scan-body{flex:1;min-width:0;}
+  .scan-name{font-size:14.5px;font-weight:700;color:var(--grey-900);}
+  .scan-desc{font-size:11.5px;color:var(--grey-500);margin-top:1px;}
+  .scan-count{font-size:11px;color:var(--guinda);font-weight:700;margin-top:3px;}
+  .scan-btn{
+    border:none;background:var(--guinda);color:var(--white);
+    font-family:var(--font-ui);font-size:12.5px;font-weight:700;
+    padding:9px 14px;border-radius:8px;cursor:pointer;flex-shrink:0;
+    white-space:nowrap;
+  }
+  .scan-btn:active{background:var(--guinda-dark);}
+  .scan-btn:disabled{background:var(--grey-300);color:var(--grey-500);cursor:not-allowed;}
+
+  /* Review list */
+  .doc-list{margin-top:10px;display:flex;flex-direction:column;gap:8px;}
+  .doc-item{
+    border:1px solid var(--grey-300);border-radius:9px;padding:10px 12px;
+    display:flex; gap:10px; align-items:flex-start;
+  }
+  .doc-thumb{
+    width:46px;height:46px;border-radius:7px;object-fit:cover;flex-shrink:0;
+    border:1px solid var(--grey-300); background:var(--grey-100);
+  }
+  .doc-info{flex:1;min-width:0;}
+  .doc-status{
+    display:inline-block;font-size:10px;font-weight:700;
+    padding:2px 8px;border-radius:20px;margin-bottom:4px;
+  }
+  .status-procesando{background:var(--yellow-bg);color:var(--yellow);}
+  .status-procesado{background:var(--green-bg);color:var(--green);}
+  .status-error{background:var(--red-bg);color:var(--red);}
+  .doc-summary{font-size:12px;color:var(--grey-700);line-height:1.5;}
+  .doc-summary b{color:var(--grey-900);}
+  .doc-actions{display:flex;gap:6px;flex-shrink:0;}
+  .icon-btn{
+    border:1px solid var(--grey-300);background:var(--white);color:var(--grey-700);
+    width:28px;height:28px;border-radius:7px;cursor:pointer;font-size:13px;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .icon-btn.danger{color:var(--red);border-color:var(--red-bg);}
+
+  /* Editable field grid inside expanded item */
+  .edit-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;margin-top:8px;}
+  .edit-field{display:flex;flex-direction:column;gap:2px;}
+  .edit-field label{font-size:9.5px;color:var(--grey-500);text-transform:uppercase;letter-spacing:.3px;}
+  .edit-field input{
+    font-family:var(--font-ui);font-size:12.5px;padding:6px 7px;
+    border:1px solid var(--grey-300);border-radius:6px;color:var(--grey-900);
+    width:100%;
+  }
+  .edit-field input:focus{outline:2px solid var(--guinda);outline-offset:0;border-color:var(--guinda);}
+
+  /* Buttons row */
+  .actions-block{
+    background:var(--guinda-lighter);
+    border-radius:var(--radius);
+    padding:16px;
+    display:flex;flex-direction:column;gap:10px;
+  }
+  .report-grid{display:flex;flex-direction:column;gap:8px;margin-bottom:4px;}
+  .report-card{
+    display:flex;align-items:center;gap:12px;
+    border:none;background:var(--white);border:1px solid var(--grey-300);
+    border-radius:var(--radius);padding:11px 12px;cursor:pointer;text-align:left;
+    font-family:var(--font-ui);
+  }
+  .report-card:active{background:var(--guinda-lighter);}
+  .report-card:disabled{opacity:.5;cursor:not-allowed;}
+  .report-icon{
+    width:38px;height:38px;border-radius:9px;flex-shrink:0;
+    background:var(--guinda);color:var(--white);
+    display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:800;letter-spacing:.2px;
+  }
+  .report-body{flex:1;min-width:0;}
+  .report-title{font-size:13.5px;font-weight:700;color:var(--grey-900);}
+  .report-desc{font-size:11px;color:var(--grey-500);margin-top:1px;line-height:1.35;}
+  .btn{
+    font-family:var(--font-ui); font-weight:700; font-size:13.5px;
+    padding:13px 16px;border-radius:9px;border:none;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    width:100%;
+  }
+  .btn-primary{background:var(--guinda);color:var(--white);}
+  .btn-primary:active{background:var(--guinda-dark);}
+  .btn-secondary{background:var(--white);color:var(--guinda);border:1.5px solid var(--guinda);}
+  .btn-ghost{background:transparent;color:var(--grey-700);border:1px solid var(--grey-300);}
+  .btn:disabled{background:var(--grey-300)!important;color:var(--grey-500)!important;border-color:var(--grey-300)!important;cursor:not-allowed;}
+  .btn small{font-weight:400;opacity:.85;font-size:11px;}
+
+  /* Log */
+  .log-box{
+    margin-top:10px;background:var(--grey-900);color:#DDEAD8;
+    border-radius:8px;padding:10px 12px;font-size:11px;font-family:ui-monospace,Menlo,monospace;
+    max-height:150px;overflow-y:auto;line-height:1.6;
+  }
+  .log-line{white-space:pre-wrap;word-break:break-word;}
+  .log-line.err{color:#FFB4AC;}
+  .log-line.ok{color:#9BE39B;}
+
+  /* Summary strip */
+  .summary-strip{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
+  .summary-chip{
+    flex:1;min-width:90px;background:var(--white);border:1px solid var(--grey-300);
+    border-radius:8px;padding:8px 10px;text-align:center;
+  }
+  .summary-chip .num{font-size:17px;font-weight:700;color:var(--guinda);}
+  .summary-chip .lbl{font-size:9px;color:var(--grey-500);text-transform:uppercase;letter-spacing:.3px;margin-top:1px;}
+
+  .divider{height:1px;background:var(--grey-300);margin:4px 0;}
+
+  input[type=file]{display:none;}
+
+  .toast{
+    position:fixed;left:50%;bottom:24px;transform:translateX(-50%);
+    background:var(--grey-900);color:var(--white);padding:11px 18px;border-radius:30px;
+    font-size:12.5px;box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:999;
+    max-width:88%;text-align:center;
+  }
+
+  .empty-hint{font-size:11.5px;color:var(--grey-500);text-align:center;padding:14px;border:1px dashed var(--grey-300);border-radius:8px;}
+
+  /* Picker modal */
+  .modal-overlay{
+    position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;
+    display:flex;align-items:flex-end;justify-content:center;
+  }
+  .modal-sheet{
+    background:var(--white);width:100%;max-width:720px;border-radius:16px 16px 0 0;
+    padding:18px;max-height:80vh;overflow-y:auto;
+  }
+  .modal-title{font-size:15px;font-weight:700;color:var(--guinda);margin-bottom:10px;}
+  .modal-item{
+    border:1px solid var(--grey-300);border-radius:9px;padding:10px 12px;margin-bottom:8px;
+    cursor:pointer;font-size:12.5px;color:var(--grey-900);
+  }
+  .modal-item:active{background:var(--guinda-lighter);}
+  .modal-item b{color:var(--guinda);}
+  .modal-close{
+    width:100%;padding:10px;border-radius:8px;border:1px solid var(--grey-300);
+    background:var(--white);color:var(--grey-700);font-family:var(--font-ui);font-weight:700;
+    margin-top:6px;
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script>
+/* =========================================================================
+   TECKNOLOGISTIC S.A. — CONTROL DE COMBUSTIBLE EN CAMPO
+   App de escaneo para supervisoras + generación de Informe Diario / Mensual
+   ========================================================================= */
+
+const DOC_TYPES = [
+  {
+    key: 'facturaPrimax',
+    label: 'Factura Primax',
+    desc: 'Factura de compra / recepción de combustible',
+    icon: 'F',
+    group: 'movimiento',
+    category: 'ingreso',
+    isIngreso: true,
+    defaultSegmento: 'RECEPCIÓN COMBUSTIBLE',
+    fields: [
+      ['fecha', 'Fecha emisión'],
+      ['numeroFactura', 'N° Factura'],
+      ['volumenFacturado', 'Volumen facturado (gl)'],
+      ['precioUnitario', 'Precio unitario ($/gl)'],
+      ['guiaPetro', 'Guía de despacho'],
+      ['proveedor', 'Proveedor'],
+    ],
+    promptFields: `- fecha (AAAA-MM-DD, fecha de emisión de la factura)
+- numeroFactura (formato tipo 001-051-000000000)
+- volumenFacturado (número, en galones)
+- precioUnitario (número, precio por galón)
+- guiaPetro (número de guía de despacho asociada, si aparece)
+- proveedor (nombre del proveedor, normalmente PRIMAX o el que aparezca)`,
+  },
+  {
+    key: 'ordenRig',
+    label: 'Orden de entrega RIG',
+    desc: 'Entrega de combustible a equipo de perforación (RIG)',
+    icon: 'R',
+    group: 'movimiento',
+    category: 'egreso',
+    isIngreso: false,
+    defaultSegmento: 'RIG PERFORACIÓN',
+    fields: null, // usa TICKET_FIELDS
+    promptFields: null,
+  },
+  {
+    key: 'ordenWO',
+    label: 'Orden de entrega WO',
+    desc: 'Entrega de combustible a equipo de workover (WO)',
+    icon: 'W',
+    group: 'movimiento',
+    category: 'egreso',
+    isIngreso: false,
+    defaultSegmento: 'WORKOVER',
+    fields: null,
+    promptFields: null,
+  },
+  {
+    key: 'ordenTrasvase',
+    label: 'Orden de entrega Trasvase',
+    desc: 'Trasvase de combustible entre tanques / unidades',
+    icon: 'T',
+    group: 'movimiento',
+    category: 'egreso',
+    isIngreso: false,
+    defaultSegmento: 'TRASVASE',
+    fields: null,
+    promptFields: null,
+  },
+  {
+    key: 'ticketsCombustible',
+    label: 'Tickets de combustible',
+    desc: 'Ticket de despacho a vehículo / camioneta',
+    icon: 'C',
+    group: 'movimiento',
+    category: 'egreso',
+    isIngreso: false,
+    defaultSegmento: 'SHAYA OPERACIONES',
+    fields: null,
+    promptFields: null,
+  },
+  {
+    key: 'guiaElectronicaPetro',
+    label: 'Guía Electrónica Petroecuador',
+    desc: 'Guía electrónica de transporte de combustible',
+    icon: 'G',
+    group: 'soporte',
+    category: 'soporte',
+    fields: [
+      ['fecha', 'Fecha'],
+      ['numeroGuia', 'N° Guía electrónica'],
+      ['ruc', 'RUC emisor'],
+      ['placa', 'Placa transporte'],
+      ['producto', 'Producto'],
+      ['volumen', 'Volumen (gl)'],
+      ['origen', 'Origen'],
+      ['destino', 'Destino'],
+      ['transportista', 'Transportista'],
+    ],
+    promptFields: `- fecha (AAAA-MM-DD)
+- numeroGuia (número de la guía electrónica de Petroecuador)
+- ruc (RUC del emisor)
+- placa (placa del vehículo transportista)
+- producto (tipo de combustible)
+- volumen (número, en galones)
+- origen (punto de origen del transporte)
+- destino (punto de destino)
+- transportista (nombre de la empresa transportista)`,
+  },
+  {
+    key: 'bitacoraSellos',
+    label: 'Bitácora de Sellos',
+    desc: 'Registro de sellos de seguridad colocados/retirados',
+    icon: 'S',
+    group: 'soporte',
+    category: 'soporte',
+    fields: [
+      ['fecha', 'Fecha'],
+      ['placa', 'Placa / Unidad'],
+      ['selloColocado', 'N° sello colocado'],
+      ['selloRetirado', 'N° sello retirado'],
+      ['compartimento', 'Compartimento'],
+      ['responsable', 'Responsable'],
+      ['observaciones', 'Observaciones'],
+    ],
+    promptFields: `- fecha (AAAA-MM-DD)
+- placa (placa o identificador de la unidad/tanquero)
+- selloColocado (número(s) de sello colocado, separados por coma si hay varios)
+- selloRetirado (número(s) de sello retirado, separados por coma si hay varios, o "N/A")
+- compartimento (compartimento del tanquero al que corresponde, si aplica)
+- responsable (nombre de quien registra/coloca el sello)
+- observaciones (cualquier novedad registrada, o "N/A")`,
+  },
+  {
+    key: 'guiaRemisionPetro',
+    label: 'Guía de Remisión Petroecuador',
+    desc: 'Guía de remisión física emitida por Petroecuador',
+    icon: 'P',
+    group: 'soporte',
+    category: 'soporte',
+    fields: [
+      ['fecha', 'Fecha'],
+      ['numeroGuia', 'N° Guía de remisión'],
+      ['ruc', 'RUC emisor'],
+      ['placa', 'Placa'],
+      ['producto', 'Producto'],
+      ['volumen', 'Volumen (gl)'],
+      ['destino', 'Destino'],
+    ],
+    promptFields: `- fecha (AAAA-MM-DD)
+- numeroGuia (número de la guía de remisión)
+- ruc (RUC del emisor)
+- placa (placa del vehículo)
+- producto (tipo de combustible)
+- volumen (número, en galones)
+- destino (punto de destino)`,
+  },
+  {
+    key: 'guiaRemisionTeckno',
+    label: 'Guía de Remisión Tecknologistic',
+    desc: 'Guía de remisión interna emitida por Tecknologistic',
+    icon: 'K',
+    group: 'soporte',
+    category: 'soporte',
+    fields: [
+      ['fecha', 'Fecha'],
+      ['numeroGuia', 'N° Guía Teckno'],
+      ['placa', 'Placa'],
+      ['volumen', 'Volumen (gl)'],
+      ['destino', 'Destino'],
+      ['autorizado', 'Autorizado'],
+    ],
+    promptFields: `- fecha (AAAA-MM-DD)
+- numeroGuia (número/código de la guía de remisión Tecknologistic)
+- placa (placa del vehículo)
+- volumen (número, en galones)
+- destino (punto de destino)
+- autorizado (nombre de quien autoriza la remisión)`,
+  },
+  {
+    key: 'informeCalidad',
+    label: 'Informe de Calidad',
+    desc: 'Resultado de control de calidad del combustible',
+    icon: 'Q',
+    group: 'soporte',
+    category: 'soporte',
+    fields: [
+      ['fecha', 'Fecha'],
+      ['numeroInforme', 'N° Informe'],
+      ['producto', 'Producto'],
+      ['densidad', 'Densidad'],
+      ['contenidoAgua', 'Contenido de agua (%)'],
+      ['apariencia', 'Apariencia'],
+      ['resultado', 'Resultado'],
+      ['responsable', 'Responsable'],
+    ],
+    promptFields: `- fecha (AAAA-MM-DD)
+- numeroInforme (número o código del informe de calidad, si existe)
+- producto (tipo de combustible analizado)
+- densidad (valor numérico de densidad, si aparece)
+- contenidoAgua (porcentaje o valor de contenido de agua, si aparece)
+- apariencia (descripción de apariencia, ej. "clara y brillante", o "N/A")
+- resultado ("APROBADO", "RECHAZADO" u otro resultado indicado)
+- responsable (nombre de quien firma o elabora el informe)`,
+  },
+  {
+    key: 'pdfSellos',
+    label: 'Subir PDF Sellos',
+    desc: 'Documento PDF con reporte de sellos de seguridad',
+    icon: 'D',
+    group: 'soporte',
+    category: 'soporte',
+    isPdf: true,
+    fields: [
+      ['fecha', 'Fecha del reporte'],
+      ['numeroDocumento', 'N° de documento'],
+      ['cantidadSellos', 'Cantidad de sellos'],
+      ['detalleSellos', 'Detalle de sellos'],
+      ['responsable', 'Responsable'],
+    ],
+    promptFields: `- fecha (AAAA-MM-DD del reporte)
+- numeroDocumento (número o código del documento/reporte, si existe, o "N/A")
+- cantidadSellos (número total de sellos registrados en el documento)
+- detalleSellos (resumen en texto de los números de sello y su estado, separados por coma)
+- responsable (nombre del responsable que firma o elabora el reporte)`,
+  },
+  {
+    key: 'solicitudCombustible',
+    label: 'Solicitud de Combustible (Pedido GR)',
+    desc: 'Pedido de combustible enviado por logística SHAYA',
+    icon: 'P',
+    group: 'soporte',
+    category: 'soporte',
+    fields: [
+      ['fecha', 'Fecha de despacho'],
+      ['destino', 'Destino'],
+      ['po', 'N° de PO'],
+      ['factura', 'Factura relacionada'],
+      ['galones', 'Galones'],
+      ['fechaEntrega', 'Fecha de entrega'],
+      ['hora', 'Hora'],
+      ['tipoCombustible', 'Tipo de combustible'],
+      ['observaciones', 'Observaciones (cambios de fecha, etc.)'],
+    ],
+    promptFields: `- fecha (AAAA-MM-DD, fecha de despacho solicitada)
+- destino (lugar de destino, ej. "AUCA 137 (ACAL-257WIW) SLR 401")
+- po (número de PO/orden de compra)
+- factura (número de factura relacionada, si aparece, o "N/A")
+- galones (número, volumen solicitado)
+- fechaEntrega (AAAA-MM-DD, fecha de entrega programada)
+- hora (hora programada, ej. "8:00 AM")
+- tipoCombustible (ej. DIESEL)
+- observaciones (cualquier nota, cambio de fecha resaltado, o "N/A")`,
+  },
+  {
+    key: 'permisoTrabajo',
+    label: 'Permiso de Trabajo',
+    desc: 'Permiso de trabajo (PTW) para la operación de despacho',
+    icon: 'T',
+    group: 'soporte',
+    category: 'soporte',
+    fields: [
+      ['fecha', 'Fecha'],
+      ['numeroPermiso', 'N° de permiso'],
+      ['ubicacion', 'Ubicación / locación'],
+      ['descripcionTrabajo', 'Descripción del trabajo'],
+      ['autoridadEjecutante', 'Autoridad ejecutante'],
+      ['trabajoTerminado', 'Trabajo terminado (Sí/No)'],
+    ],
+    promptFields: `- fecha (AAAA-MM-DD)
+- numeroPermiso (número del permiso de trabajo)
+- ubicacion (locación o rig donde se ejecuta el trabajo)
+- descripcionTrabajo (breve descripción de la actividad, ej. "Descarga de combustible")
+- autoridadEjecutante (nombre del solicitante/supervisor que ejecuta)
+- trabajoTerminado ("SI" o "NO" según la sección de cancelación/cierre del permiso)`,
+  },
+  {
+    key: 'testFatiga',
+    label: 'Test de Fatiga',
+    desc: 'Evaluación de fatiga del conductor antes del viaje',
+    icon: 'F',
+    group: 'soporte',
+    category: 'soporte',
+    fields: [
+      ['fecha', 'Fecha'],
+      ['conductor', 'Conductor'],
+      ['cedula', 'Cédula'],
+      ['empresa', 'Empresa'],
+      ['horasDescanso', 'Horas de descanso'],
+      ['resultado', 'Resultado (Apto/No apto)'],
+      ['aprobadoPor', 'Aprobado por'],
+    ],
+    promptFields: `- fecha (AAAA-MM-DD)
+- conductor (nombre del conductor evaluado)
+- cedula (número de cédula)
+- empresa (empresa transportista)
+- horasDescanso (número de horas de descanso efectivas indicadas)
+- resultado ("APTO" si no hay items marcados como riesgo, "NO APTO" si los hay)
+- aprobadoPor (nombre de quien aprueba/firma como supervisor o médico)`,
+  },
+  {
+    key: 'ats',
+    label: 'ATS (Análisis de Seguridad)',
+    desc: 'Análisis de Seguridad en el Trabajo previo a la actividad',
+    icon: 'A',
+    group: 'soporte',
+    category: 'soporte',
+    fields: [
+      ['fecha', 'Fecha'],
+      ['actividad', 'Actividad específica'],
+      ['tarea', 'Tarea específica'],
+      ['ubicacion', 'Ubicación'],
+      ['nTrabajadores', 'N° de trabajadores'],
+      ['nivelRiesgo', 'Nivel de riesgo más alto identificado'],
+      ['elaboradoPor', 'Elaborado por'],
+      ['aprobadoPor', 'Aprobado por'],
+    ],
+    promptFields: `- fecha (AAAA-MM-DD)
+- actividad (actividad específica, ej. "Despacho Combustible")
+- tarea (tarea específica, ej. "Despacho en pad, RIGs, Workover")
+- ubicacion (bloque o locación)
+- nTrabajadores (número de trabajadores involucrados)
+- nivelRiesgo (el nivel de riesgo más alto mencionado en la tabla, ej. "Alto", "Medio", "Bajo")
+- elaboradoPor (nombre en la sección "Elaborado Por")
+- aprobadoPor (nombre en la sección "Aprobado Por")`,
+  },
+  {
+    key: 'controlVarillaje',
+    label: 'Control de Varillaje',
+    desc: 'Medición física de tanques por manhole (inicial/final)',
+    icon: 'V',
+    group: 'soporte',
+    category: 'soporte',
+    fields: [
+      ['fecha', 'Fecha'],
+      ['placa', 'Placa / Tanquero'],
+      ['momento', 'Momento (Inicial/Final)'],
+      ['manhole1Cm', 'Manhole 1 (cm)'],
+      ['manhole1Gal', 'Manhole 1 (gal)'],
+      ['manhole2Cm', 'Manhole 2 (cm)'],
+      ['manhole2Gal', 'Manhole 2 (gal)'],
+      ['manhole3Cm', 'Manhole 3 (cm)'],
+      ['manhole3Gal', 'Manhole 3 (gal)'],
+      ['manhole4Cm', 'Manhole 4 (cm)'],
+      ['manhole4Gal', 'Manhole 4 (gal)'],
+      ['totalGal', 'Total (gal)'],
+      ['responsable', 'Responsable'],
+    ],
+    promptFields: `- fecha (AAAA-MM-DD)
+- placa (placa o identificador del tanquero)
+- momento ("INICIAL" si es varillaje antes de la descarga, "FINAL" si es varillaje de liberación después de la descarga)
+- manhole1Cm, manhole2Cm, manhole3Cm, manhole4Cm (medida en centímetros de cada manhole/compartimento, número o null si no aplica)
+- manhole1Gal, manhole2Gal, manhole3Gal, manhole4Gal (cantidad en galones de cada manhole, número o null)
+- totalGal (suma total en galones, si aparece explícita, o null)
+- responsable (nombre de quien realizó la medición)`,
+  },
+  {
+    key: 'tablaCalibracion',
+    label: 'Tabla de Calibración de Tanquero',
+    desc: 'Certificado de calibración del tanquero (documento de referencia)',
+    icon: 'C',
+    group: 'soporte',
+    category: 'soporte',
+    fields: [
+      ['fecha', 'Fecha de calibración'],
+      ['placa', 'Placa del tanquero'],
+      ['capacidadTanque', 'Capacidad total (gal)'],
+      ['vigenciaHasta', 'Válida hasta'],
+      ['laboratorio', 'Laboratorio certificador'],
+    ],
+    promptFields: `- fecha (AAAA-MM-DD, fecha de calibración, no transcribas la tabla completa cm→galones)
+- placa (placa del tanquero calibrado)
+- capacidadTanque (capacidad operativa total en galones)
+- vigenciaHasta (fecha AAAA-MM-DD hasta la cual es válida la calibración)
+- laboratorio (nombre del laboratorio/empresa certificadora, ej. PETROCHECK)`,
+  },
+];
+
+const GROUP_LABELS = {
+  movimiento: 'Documentos de movimiento (generan ingreso/egreso)',
+  soporte: 'Documentos de soporte y trazabilidad',
+};
+
+const TICKET_FIELDS = [
+  ['fecha', 'Fecha'],
+  ['factura', 'Factura (ref.)'],
+  ['notaEntrega', 'Nota de entrega'],
+  ['guiaTeckno', 'Guía Teckno'],
+  ['guiaPetro', 'Guía Petro'],
+  ['empresa', 'Empresa'],
+  ['segmento', 'Segmento'],
+  ['pozo', 'Pozo / Destino'],
+  ['equipo', 'Equipo'],
+  ['placa', 'Placa'],
+  ['kilometraje', 'Kilometraje'],
+  ['autorizado', 'Autorizado'],
+  ['recibe', 'Recibe'],
+  ['cedulaRecibe', 'Cédula (recibe)'],
+  ['entregadoPor', 'Entregado por'],
+  ['cedulaEntregadoPor', 'Cédula (entrega)'],
+  ['contadorInicial', 'Contador inicial'],
+  ['contadorFinal', 'Contador final'],
+  ['volumenDocumento', 'Volumen en documento (gl)'],
+];
+
+const TICKET_PROMPT_FIELDS = `- fecha (AAAA-MM-DD)
+- factura (número de factura de referencia si aparece, si no "N/A")
+- notaEntrega (número de nota de entrega, si aparece)
+- guiaTeckno (número/código de guía Tecknologistic, si aparece)
+- guiaPetro (número de guía Petroecuador/proveedor, si aparece)
+- empresa (empresa transportista o receptora)
+- segmento (clasificación operativa, ej: SHAYA OPERACIONES, RIG PERFORACIÓN, WORKOVER, TRASVASE, LIDERMAN)
+- pozo (pozo, pad o destino operativo, o "N/A")
+- equipo (tipo de equipo/vehículo, ej: CAMIONETA, TANQUERO, RIG, WORKOVER)
+- placa (placa del vehículo, o "N/A")
+- kilometraje (número, o "N/A")
+- autorizado (nombre de quien autoriza)
+- recibe (nombre de quien recibe el combustible)
+- cedulaRecibe (número de cédula de quien recibe)
+- entregadoPor (nombre de quien entrega el combustible)
+- cedulaEntregadoPor (número de cédula de quien entrega)
+- contadorInicial (lectura numérica inicial del contador/surtidor)
+- contadorFinal (lectura numérica final del contador/surtidor)
+- volumenDocumento (volumen en galones indicado explícitamente en el documento, si existe; si no aparece, usar null)`;
+
+function getDocType(key) {
+  return DOC_TYPES.find((d) => d.key === key);
+}
+function getFieldsFor(key) {
+  const dt = getDocType(key);
+  return dt.fields || TICKET_FIELDS;
+}
+function emptyDocumentos() {
+  const obj = {};
+  DOC_TYPES.forEach((dt) => { obj[dt.key] = []; });
+  return obj;
+}
+
+/* ---------------------------------------------------------------------
+   ESTADO
+   --------------------------------------------------------------------- */
+const state = {
+  documentos: emptyDocumentos(),
+  expandedId: null,
+  busy: false,
+  monthKey: null, // 'YYYY-MM' del periodo activo
+};
+
+function todayMonthKey() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+}
+
+function uid() {
+  return 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+function colLetterFromIndex(n) {
+  let s = '';
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    s = String.fromCharCode(65 + rem) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
+
+function log(msg, type) {
+  const box = document.getElementById('logBox');
+  if (!box) return;
+  const line = document.createElement('div');
+  line.className = 'log-line' + (type ? ' ' + type : '');
+  const t = new Date().toLocaleTimeString('es-EC', { hour12: false });
+  line.textContent = '[' + t + '] ' + msg;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
+
+function toast(msg, ms) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), ms || 3200);
+}
+
+/* ---------------------------------------------------------------------
+   PERSISTENCIA (window.storage) — datos compartidos por periodo mensual
+   --------------------------------------------------------------------- */
+async function cargarMes(monthKey) {
+  try {
+    const res = await window.storage.get('combustible-mes:' + monthKey, true);
+    if (res && res.value) {
+      const data = JSON.parse(res.value);
+      state.documentos = Object.assign(emptyDocumentos(), data);
+      log('Datos del mes ' + monthKey + ' cargados desde almacenamiento compartido.', 'ok');
+    } else {
+      log('No hay datos previos guardados para ' + monthKey + '. Empezando limpio.');
+    }
+  } catch (e) {
+    log('Sin datos previos para ' + monthKey + ' (primer uso).');
+  }
+}
+
+let saveTimer = null;
+function guardarMesDebounced() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(guardarMes, 500);
+}
+async function guardarMes() {
+  try {
+    await window.storage.set('combustible-mes:' + state.monthKey, JSON.stringify(state.documentos), true);
+  } catch (e) {
+    log('⚠ No se pudo guardar en almacenamiento compartido: ' + e.message, 'err');
+  }
+}
+
+/* ---------------------------------------------------------------------
+   CAPTURA DE ARCHIVOS
+   --------------------------------------------------------------------- */
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result; // data:<mime>;base64,xxxx
+      const commaIdx = result.indexOf(',');
+      resolve({ base64: result.slice(commaIdx + 1), dataUrl: result });
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function downscaleImage(dataUrl, maxDim) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      let { width, height } = img;
+      if (width <= maxDim && height <= maxDim) {
+        resolve(dataUrl);
+        return;
+      }
+      const scale = maxDim / Math.max(width, height);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(width * scale);
+      canvas.height = Math.round(height * scale);
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
+async function onFilesSelected(typeKey, fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  const dt = getDocType(typeKey);
+  for (const file of files) {
+    let entry;
+    let mediaType, base64;
+    const esPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+
+    if (esPdf) {
+      const { base64: b64 } = await fileToBase64(file);
+      mediaType = 'application/pdf';
+      base64 = b64;
+      entry = {
+        id: uid(),
+        tipo: typeKey,
+        imageDataUrl: null,
+        isPdf: true,
+        fileName: file.name,
+        status: 'procesando',
+        fields: {},
+        error: null,
+        creadoEn: new Date().toISOString(),
+      };
+    } else {
+      const { dataUrl } = await fileToBase64(file);
+      const thumbUrl = await downscaleImage(dataUrl, 1400);
+      const commaIdx = thumbUrl.indexOf(',');
+      mediaType = thumbUrl.slice(5, thumbUrl.indexOf(';'));
+      base64 = thumbUrl.slice(commaIdx + 1);
+      entry = {
+        id: uid(),
+        tipo: typeKey,
+        imageDataUrl: thumbUrl,
+        isPdf: false,
+        status: 'procesando',
+        fields: {},
+        error: null,
+        creadoEn: new Date().toISOString(),
+      };
+    }
+
+    state.documentos[typeKey].push(entry);
+    render();
+    log('Procesando documento: ' + dt.label + '…');
+
+    try {
+      const extracted = await extraerDatos(base64, mediaType, typeKey);
+      entry.fields = normalizarCampos(typeKey, extracted);
+      entry.status = 'procesado';
+      log('✔ Extracción completada: ' + dt.label, 'ok');
+    } catch (e) {
+      entry.status = 'error';
+      entry.error = e.message || String(e);
+      log('✖ Error al extraer datos (' + dt.label + '): ' + entry.error, 'err');
+    }
+    render();
+    guardarMesDebounced();
+  }
+}
+
+function normalizarCampos(typeKey, raw) {
+  const dt = getDocType(typeKey);
+  const fields = getFieldsFor(typeKey);
+  const out = {};
+  fields.forEach(([key]) => {
+    const v = raw ? raw[key] : undefined;
+    out[key] = v != null ? v : '';
+  });
+  if (dt.category === 'egreso' && !out.segmento) out.segmento = dt.defaultSegmento;
+  if (dt.category === 'ingreso' && !out.proveedor) out.proveedor = 'PRIMAX';
+  return out;
+}
+
+/* ---------------------------------------------------------------------
+   EXTRACCIÓN VÍA CLAUDE (VISIÓN)
+   --------------------------------------------------------------------- */
+async function extraerDatos(base64, mediaType, typeKey) {
+  const dt = getDocType(typeKey);
+  const promptFields = dt.promptFields || TICKET_PROMPT_FIELDS;
+  const docLabel = dt.label;
+
+  const systemInstruction =
+    'Eres un asistente de digitación para un sistema de control de combustible de Tecknologistic S.A. ' +
+    'Vas a leer una imagen de un documento escaneado por una supervisora de campo y devolver ÚNICAMENTE ' +
+    'un objeto JSON plano (sin texto adicional, sin marcadores de código, sin explicación) con los campos solicitados. ' +
+    'Si un campo no es legible o no aparece en el documento, usa null (para números) o "N/A" (para texto). ' +
+    'Los números deben ir sin separadores de miles y con punto decimal. Las fechas en formato AAAA-MM-DD.';
+
+  const userText =
+    'Documento: ' + docLabel + '.\n' +
+    'Extrae exactamente estos campos y responde solo con el JSON:\n' + promptFields;
+
+  const contentBlock = mediaType === 'application/pdf'
+    ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: base64 } }
+    : { type: 'image', source: { type: 'base64', media_type: mediaType, data: base64 } };
+
+  const response = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-6',
+      max_tokens: 1000,
+      system: systemInstruction,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            contentBlock,
+            { type: 'text', text: userText },
+          ],
+        },
+      ],
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error('Fallo de red/API (' + response.status + ')');
+  }
+  const data = await response.json();
+  const textBlock = (data.content || []).find((b) => b.type === 'text');
+  if (!textBlock) throw new Error('La respuesta no contiene texto con los datos.');
+  const clean = textBlock.text.replace(/```json|```/g, '').trim();
+  let parsed;
+  try {
+    parsed = JSON.parse(clean);
+  } catch (e) {
+    throw new Error('No se pudo interpretar el JSON devuelto por el modelo.');
+  }
+  return parsed;
+}
+
+/* ---------------------------------------------------------------------
+   RENDER
+   --------------------------------------------------------------------- */
+function countAll() {
+  let total = 0, procesados = 0, errores = 0;
+  DOC_TYPES.forEach((dt) => {
+    state.documentos[dt.key].forEach((e) => {
+      total++;
+      if (e.status === 'procesado') procesados++;
+      if (e.status === 'error') errores++;
+    });
+  });
+  return { total, procesados, errores };
+}
+
+function fieldSummaryLine(typeKey, fields) {
+  const dt = getDocType(typeKey);
+  if (dt.category === 'ingreso') {
+    return (fields.numeroFactura || '—') + ' · ' + (fields.volumenFacturado || '0') + ' gl · ' + (fields.fecha || '—');
+  }
+  if (dt.category === 'egreso') {
+    return (fields.placa && fields.placa !== 'N/A' ? fields.placa : (fields.equipo || '—')) +
+      ' · ' + (fields.pozo && fields.pozo !== 'N/A' ? fields.pozo : (fields.empresa || '—')) +
+      ' · ' + (fields.fecha || '—');
+  }
+  // soporte: mostrar los primeros 2 campos con valor + fecha
+  const fieldDefs = getFieldsFor(typeKey);
+  const parts = [];
+  for (const [key] of fieldDefs) {
+    if (key === 'fecha') continue;
+    if (fields[key]) { parts.push(fields[key]); }
+    if (parts.length >= 2) break;
+  }
+  return (parts.join(' · ') || 'Sin datos') + ' · ' + (fields.fecha || '—');
+}
+
+function render() {
+  const app = document.getElementById('app');
+  const c = countAll();
+  const pct = c.total ? Math.round((c.procesados / c.total) * 100) : 0;
+
+  let html = '';
+  html += renderHeader(c, pct);
+  html += '<div class="section">';
+  html += '<p class="section-title">Paso 1 · Escanear documentos</p>';
+  html += '<p class="section-hint">Toca cada botón para tomar una foto o subir el documento escaneado. Puedes agregar varios por categoría.</p>';
+  ['movimiento', 'soporte'].forEach((grp) => {
+    const items = DOC_TYPES.filter((dt) => dt.group === grp);
+    if (!items.length) return;
+    html += '<p style="font-size:11px;font-weight:700;color:var(--grey-700);text-transform:uppercase;letter-spacing:.4px;margin:14px 0 8px;">' + GROUP_LABELS[grp] + '</p>';
+    html += '<div class="scan-grid">';
+    items.forEach((dt) => { html += renderScanCard(dt); });
+    html += '</div>';
+  });
+  html += '</div>';
+
+  html += '<div class="divider"></div>';
+
+  html += '<div class="section">';
+  html += '<p class="section-title">Paso 2 · Revisar y corregir datos</p>';
+  html += '<p class="section-hint">Verifica que los datos extraídos sean correctos. Toca un documento para expandirlo y editar cualquier campo antes de generar el informe.</p>';
+  html += renderReviewLists();
+  html += '</div>';
+
+  html += '<div class="divider"></div>';
+
+  html += '<div class="section">';
+  html += '<p class="section-title">Paso 3 · Generar informes</p>';
+  html += renderActions(c);
+  html += '</div>';
+
+  app.innerHTML = html;
+  attachHandlers();
+}
+
+function renderHeader(c, pct) {
+  return (
+    '<div class="topbar">' +
+      '<div class="brand">TECKNOLOGISTIC S.A.</div>' +
+      '<div class="sub">Control de Combustible en Campo · Escaneo y Digitación</div>' +
+      '<div class="doc-control">' +
+        '<span>Código: <b>F1-6.1-COM-APP</b></span>' +
+        '<span>Periodo activo: <b>' + (state.monthKey || '—') + '</b></span>' +
+      '</div>' +
+    '</div>' +
+    '<div class="progress-wrap">' +
+      '<div class="progress-track"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
+      '<div class="progress-label"><span>' + c.procesados + ' de ' + c.total + ' documentos procesados</span><span>' + pct + '%</span></div>' +
+    '</div>'
+  );
+}
+
+function renderScanCard(dt) {
+  const items = state.documentos[dt.key];
+  const hasItems = items.length > 0;
+  const procesando = items.some((i) => i.status === 'procesando');
+  return (
+    '<div class="scan-card' + (hasItems ? ' has-items' : '') + '">' +
+      '<div class="scan-icon">' + dt.icon + '</div>' +
+      '<div class="scan-body">' +
+        '<div class="scan-name">' + dt.label + '</div>' +
+        '<div class="scan-desc">' + dt.desc + '</div>' +
+        (hasItems ? '<div class="scan-count">' + items.length + ' documento(s) capturado(s)</div>' : '') +
+      '</div>' +
+      '<button class="scan-btn" data-scan="' + dt.key + '" ' + (procesando ? 'disabled' : '') + '>' +
+        (procesando ? 'Procesando…' : '📷 Escanear o subir') +
+      '</button>' +
+      '<input type="file" accept="image/*,application/pdf" multiple id="file-' + dt.key + '">' +
+    '</div>'
+  );
+}
+
+function renderReviewLists() {
+  const c = countAll();
+  if (c.total === 0) {
+    return '<div class="empty-hint">Todavía no se ha escaneado ningún documento.</div>';
+  }
+  let html = '';
+  DOC_TYPES.forEach((dt) => {
+    const items = state.documentos[dt.key];
+    if (!items.length) return;
+    html += '<p style="font-size:11.5px;font-weight:700;color:var(--grey-700);margin:12px 0 4px;">' + dt.label.toUpperCase() + ' (' + items.length + ')</p>';
+    html += '<div class="doc-list">';
+    items.forEach((entry) => { html += renderDocItem(dt, entry); });
+    html += '</div>';
+  });
+  return html;
+}
+
+function renderDocItem(dt, entry) {
+  const expanded = state.expandedId === entry.id;
+  const statusLabel = entry.status === 'procesando' ? 'Procesando…' : entry.status === 'procesado' ? 'Procesado' : 'Error';
+  const statusClass = 'status-' + entry.status;
+  let body = '';
+  body += '<div class="doc-item" data-toggle="' + entry.id + '">';
+  if (entry.isPdf) {
+    body += '<div class="doc-thumb" style="display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:var(--guinda);">PDF</div>';
+  } else {
+    body += '<img class="doc-thumb" src="' + entry.imageDataUrl + '">';
+  }
+  body += '<div class="doc-info">';
+  body += '<span class="doc-status ' + statusClass + '">' + statusLabel + '</span>';
+  if (entry.status === 'procesado') {
+    body += '<div class="doc-summary">' + fieldSummaryLine(dt.key, entry.fields) + '</div>';
+  } else if (entry.status === 'error') {
+    body += '<div class="doc-summary" style="color:var(--red);">' + (entry.error || 'No se pudo procesar.') + '</div>';
+  } else {
+    body += '<div class="doc-summary">Extrayendo datos con IA…</div>';
+  }
+  body += '</div>';
+  body += '<div class="doc-actions">';
+  body += '<button class="icon-btn danger" data-delete="' + entry.id + '" title="Eliminar">✕</button>';
+  body += '</div>';
+  body += '</div>';
+
+  if (expanded && entry.status !== 'procesando') {
+    body += '<div class="edit-grid" data-edit-container="' + entry.id + '">';
+    getFieldsFor(dt.key).forEach(([key, label]) => {
+      const val = entry.fields[key] != null ? entry.fields[key] : '';
+      body += '<div class="edit-field"><label>' + label + '</label>' +
+        '<input type="text" data-edit="' + entry.id + '" data-key="' + key + '" value="' + escapeAttr(String(val)) + '"></div>';
+    });
+    body += '</div>';
+    if (dt.category === 'egreso' && entry.status === 'procesado') {
+      body += '<button class="btn btn-secondary" style="margin-top:10px;" data-trazabilidad="' + entry.id + '">📋 Generar Informe de Trazabilidad (Carga · Entrega · Liberación)</button>';
+    }
+  }
+  return body;
+}
+
+function escapeAttr(s) {
+  return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+}
+
+function renderActions(c) {
+  const disabled = c.total === 0 ? 'disabled' : '';
+  const nDiario = buildRowsFlat().length;
+  const nRig = state.documentos.ordenRig.filter((e) => e.status === 'procesado').length;
+  const nWO = state.documentos.ordenWO.filter((e) => e.status === 'procesado').length;
+  const nGR = state.documentos.solicitudCombustible.filter((e) => e.status === 'procesado').length;
+  return (
+    '<div class="actions-block">' +
+      '<div class="summary-strip">' +
+        '<div class="summary-chip"><div class="num">' + c.total + '</div><div class="lbl">Total docs</div></div>' +
+        '<div class="summary-chip"><div class="num">' + c.procesados + '</div><div class="lbl">Procesados</div></div>' +
+        '<div class="summary-chip"><div class="num">' + c.errores + '</div><div class="lbl">Con error</div></div>' +
+      '</div>' +
+      '<div class="report-grid">' +
+        reportCard('btnDiario', 'D', 'DIARIO', 'Informe diario de combustible (Excel) — ' + nDiario + ' movimiento(s) listo(s)', nDiario === 0) +
+        reportCard('btnMensual', 'M', 'MENSUAL', 'Informe mensual de facturación (Excel + PDF)', c.procesados === 0) +
+        reportCard('btnRig', 'R', 'RIG', 'Trazabilidad de entrega a RIG (PDF) — ' + nRig + ' orden(es)', nRig === 0) +
+        reportCard('btnWO', 'W', 'WO', 'Trazabilidad de entrega a WO (PDF) — ' + nWO + ' orden(es)', nWO === 0) +
+        reportCard('btnGR', 'GR', 'GR', 'Solicitud de GR — pedido semanal (Excel) — ' + nGR + ' pedido(s)', nGR === 0) +
+      '</div>' +
+      '<button class="btn btn-secondary" id="btnDrive" ' + disabled + '>☁️ Subir informes a Google Drive</button>' +
+      '<button class="btn btn-ghost" id="btnLimpiar">🗑️ Vaciar periodo actual</button>' +
+      '<div class="log-box" id="logBox"></div>' +
+    '</div>'
+  );
+}
+
+function reportCard(id, icon, title, desc, disabled) {
+  return (
+    '<button class="report-card" id="' + id + '" ' + (disabled ? 'disabled' : '') + '>' +
+      '<div class="report-icon">' + icon + '</div>' +
+      '<div class="report-body"><div class="report-title">' + title + '</div><div class="report-desc">' + desc + '</div></div>' +
+    '</button>'
+  );
+}
+
+/* ---------------------------------------------------------------------
+   HANDLERS
+   --------------------------------------------------------------------- */
+function attachHandlers() {
+  DOC_TYPES.forEach((dt) => {
+    const btn = document.querySelector('[data-scan="' + dt.key + '"]');
+    const input = document.getElementById('file-' + dt.key);
+    if (btn && input) {
+      btn.addEventListener('click', () => input.click());
+      input.addEventListener('change', (ev) => {
+        onFilesSelected(dt.key, ev.target.files);
+        ev.target.value = '';
+      });
+    }
+  });
+
+  document.querySelectorAll('[data-toggle]').forEach((el) => {
+    el.addEventListener('click', (ev) => {
+      if (ev.target.closest('[data-delete]')) return;
+      const id = el.getAttribute('data-toggle');
+      state.expandedId = state.expandedId === id ? null : id;
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-delete]').forEach((el) => {
+    el.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const id = el.getAttribute('data-delete');
+      DOC_TYPES.forEach((dt) => {
+        state.documentos[dt.key] = state.documentos[dt.key].filter((e) => e.id !== id);
+      });
+      guardarMesDebounced();
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-edit]').forEach((el) => {
+    el.addEventListener('change', (ev) => {
+      const id = el.getAttribute('data-edit');
+      const key = el.getAttribute('data-key');
+      let entry = null;
+      DOC_TYPES.forEach((dt) => {
+        const found = state.documentos[dt.key].find((e) => e.id === id);
+        if (found) entry = found;
+      });
+      if (entry) {
+        entry.fields[key] = el.value;
+        guardarMesDebounced();
+      }
+    });
+  });
+
+  document.querySelectorAll('[data-trazabilidad]').forEach((el) => {
+    el.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const id = el.getAttribute('data-trazabilidad');
+      let entry = null, dt = null;
+      DOC_TYPES.forEach((d) => {
+        const found = state.documentos[d.key].find((e) => e.id === id);
+        if (found) { entry = found; dt = d; }
+      });
+      if (entry) generarInformeTrazabilidad(dt, entry);
+    });
+  });
+
+  const btnExcel = document.getElementById('btnDiario');
+  if (btnExcel) btnExcel.addEventListener('click', generarExcelDiario);
+
+  const btnMensual = document.getElementById('btnMensual');
+  if (btnMensual) btnMensual.addEventListener('click', generarInformeMensual);
+
+  const btnRig = document.getElementById('btnRig');
+  if (btnRig) btnRig.addEventListener('click', () => lanzarTrazabilidadPorTipo('ordenRig'));
+
+  const btnWO = document.getElementById('btnWO');
+  if (btnWO) btnWO.addEventListener('click', () => lanzarTrazabilidadPorTipo('ordenWO'));
+
+  const btnGR = document.getElementById('btnGR');
+  if (btnGR) btnGR.addEventListener('click', generarSolicitudGR);
+
+  const btnDrive = document.getElementById('btnDrive');
+  if (btnDrive) btnDrive.addEventListener('click', subirADrive);
+
+  const btnLimpiar = document.getElementById('btnLimpiar');
+  if (btnLimpiar) btnLimpiar.addEventListener('click', limpiarPeriodo);
+}
+
+async function limpiarPeriodo() {
+  if (!confirm('¿Vaciar todos los documentos escaneados de ' + state.monthKey + '? Esta acción no se puede deshacer.')) return;
+  state.documentos = emptyDocumentos();
+  await guardarMes();
+  render();
+  toast('Periodo vaciado.');
+}
+
+/* =========================================================================
+   INFORME DE TRAZABILIDAD INDIVIDUAL (Carga · Entrega · Liberación)
+   Arma un informe tipo F01-PO-8.2-TECK a partir de un movimiento (RIG/WO/Trasvase)
+   y los documentos de soporte que compartan Guía Teckno, o en su defecto Placa+Fecha.
+   ========================================================================= */
+function matchSoporte(entry) {
+  const guia = entry.fields.guiaTeckno;
+  const placa = entry.fields.placa;
+  const fecha = entry.fields.fecha;
+  const matched = {};
+  DOC_TYPES.forEach((dt) => {
+    if (dt.category !== 'soporte') return;
+    const candidatos = state.documentos[dt.key].filter((e) => e.status === 'procesado');
+    let picked = candidatos.filter((e) => {
+      const f = e.fields;
+      const mismaGuia = guia && guia !== 'N/A' && (f.numeroGuia === guia || f.guiaTeckno === guia);
+      const mismaPlacaFecha = placa && placa !== 'N/A' && fecha && f.placa === placa && f.fecha === fecha;
+      return mismaGuia || mismaPlacaFecha;
+    });
+    if (!picked.length && fecha) picked = candidatos.filter((e) => e.fields.fecha === fecha);
+    matched[dt.key] = picked;
+  });
+  return matched;
+}
+
+function fieldLine(fields, key, fallback) {
+  const v = fields ? fields[key] : null;
+  return (v !== undefined && v !== null && v !== '') ? String(v) : (fallback || 'N/D');
+}
+
+/* ---------------------------------------------------------------------
+   PICKER MODAL (selección cuando hay más de un documento del mismo tipo)
+   --------------------------------------------------------------------- */
+function showPicker(title, items, onSelect) {
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  const sheet = document.createElement('div');
+  sheet.className = 'modal-sheet';
+  sheet.innerHTML = '<div class="modal-title">' + title + '</div>';
+  items.forEach((item, idx) => {
+    const el = document.createElement('div');
+    el.className = 'modal-item';
+    el.innerHTML = item.label;
+    el.addEventListener('click', () => { document.body.removeChild(overlay); onSelect(idx); });
+    sheet.appendChild(el);
+  });
+  const closeBtn = document.createElement('button');
+  closeBtn.className = 'modal-close';
+  closeBtn.textContent = 'Cancelar';
+  closeBtn.addEventListener('click', () => document.body.removeChild(overlay));
+  sheet.appendChild(closeBtn);
+  overlay.appendChild(sheet);
+  overlay.addEventListener('click', (ev) => { if (ev.target === overlay) document.body.removeChild(overlay); });
+  document.body.appendChild(overlay);
+}
+
+function lanzarTrazabilidadPorTipo(tipoKey) {
+  const dt = getDocType(tipoKey);
+  const entries = state.documentos[tipoKey].filter((e) => e.status === 'procesado');
+  if (!entries.length) {
+    toast('No hay órdenes de ' + dt.label + ' procesadas todavía.');
+    return;
+  }
+  if (entries.length === 1) {
+    generarInformeTrazabilidad(dt, entries[0]);
+    return;
+  }
+  const items = entries
+    .slice()
+    .sort((a, b) => (b.fields.fecha || '').localeCompare(a.fields.fecha || ''))
+    .map((e) => ({
+      label: '<b>' + (e.fields.fecha || '—') + '</b> · ' + (e.fields.placa || '—') + ' → ' + (e.fields.pozo || e.fields.empresa || '—') +
+             '<br><span style="color:var(--grey-500);font-size:11px;">Guía Teckno: ' + (e.fields.guiaTeckno || 'N/A') + '</span>',
+      entry: e,
+    }));
+  showPicker('Selecciona la orden de ' + dt.label + ' a generar', items, (idx) => {
+    generarInformeTrazabilidad(dt, items[idx].entry);
+  });
+}
+
+/* =========================================================================
+   SOLICITUD DE GR — pedido semanal de combustible (logística SHAYA)
+   ========================================================================= */
+async function generarSolicitudGR() {
+  const pedidos = state.documentos.solicitudCombustible
+    .filter((e) => e.status === 'procesado')
+    .sort((a, b) => (a.fields.fecha || '').localeCompare(b.fields.fecha || ''));
+  if (!pedidos.length) {
+    toast('No hay solicitudes de combustible (Pedido GR) procesadas todavía.');
+    return;
+  }
+  log('Generando Solicitud de GR (' + pedidos.length + ' pedido(s))…');
+
+  const GREEN_ARGB = 'FFC6D9A0';
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('SOLICITUD GR');
+
+  ws.mergeCells('A1:C1');
+  ws.getCell('A1').value = 'TECKNOLOGISTIC S.A.';
+  ws.getCell('A1').font = { name: 'Georgia', bold: true, size: 14, color: { argb: GUINDA_ARGB } };
+  ws.mergeCells('D1:G1');
+  ws.getCell('D1').value = 'SOLICITUD DE GR — Pedido semanal de combustible · ' + new Date().toLocaleDateString('es-EC');
+  ws.getCell('D1').font = { size: 9, italic: true, color: { argb: 'FF767676' } };
+  ws.getCell('A2').value = 'Nota: el pedido semanal se carga los días miércoles para la semana siguiente (ver instrucción operativa).';
+  ws.getCell('A2').font = { size: 8, italic: true, color: { argb: 'FF767676' } };
+
+  ws.mergeCells('A4:G4');
+  const bannerCell = ws.getCell('A4');
+  bannerCell.value = 'PEDIDOS DE COMBUSTIBLE (Llenado por departamento de logística SHAYA)';
+  bannerCell.font = { bold: true, size: 11 };
+  bannerCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: GREEN_ARGB } };
+  bannerCell.alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.getRow(4).height = 22;
+
+  const headers = ['#', 'Fecha de despacho', 'Lugar de destino', 'Fecha de entrega', 'Hora', 'Tipo de combustible', 'Volumen (gal)'];
+  headers.forEach((h, i) => {
+    const cell = ws.getRow(6).getCell(i + 1);
+    cell.value = h;
+    corporateHeaderStyle(cell);
+  });
+  ws.getRow(6).height = 26;
+
+  let r = 7;
+  pedidos.forEach((p, idx) => {
+    const f = p.fields;
+    ws.getCell(r, 1).value = idx + 1;
+    ws.getCell(r, 2).value = f.fecha || '';
+    ws.getCell(r, 3).value = f.destino || '';
+    ws.getCell(r, 4).value = f.fechaEntrega || '';
+    ws.getCell(r, 5).value = f.hora || '';
+    ws.getCell(r, 6).value = f.tipoCombustible || 'DIESEL';
+    ws.getCell(r, 7).value = Number(f.galones) || 0;
+    if (f.observaciones && f.observaciones !== 'N/A') {
+      ws.getCell(r, 8).value = '⚠ ' + f.observaciones;
+      ws.getCell(r, 8).font = { size: 8, italic: true, color: { argb: 'FFB3261E' } };
+    }
+    for (let c = 1; c <= 7; c++) {
+      ws.getCell(r, c).alignment = { horizontal: c === 3 ? 'left' : 'center', vertical: 'middle', wrapText: true };
+    }
+    r++;
+  });
+
+  // detalle de PO / factura por pedido
+  r += 1;
+  ws.getCell(r, 1).value = 'Detalle de PO y factura por pedido';
+  ws.getCell(r, 1).font = { bold: true, size: 10, color: { argb: GUINDA_ARGB } };
+  r += 1;
+  const headers2 = ['#', 'N° de PO', 'Factura relacionada', 'Galones'];
+  headers2.forEach((h, i) => { const cell = ws.getRow(r).getCell(i + 1); cell.value = h; corporateHeaderStyle(cell); });
+  r += 1;
+  pedidos.forEach((p, idx) => {
+    const f = p.fields;
+    ws.getCell(r, 1).value = idx + 1;
+    ws.getCell(r, 2).value = f.po || 'N/A';
+    ws.getCell(r, 3).value = f.factura || 'N/A';
+    ws.getCell(r, 4).value = Number(f.galones) || 0;
+    r++;
+  });
+
+  const widths = [4, 15, 26, 15, 10, 16, 13, 30];
+  widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+
+  const buffer = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  descargarBlob(blob, 'Solicitud_GR_' + new Date().toISOString().slice(0, 10) + '.xlsx');
+  log('✔ Solicitud de GR generada (' + pedidos.length + ' pedido(s)).', 'ok');
+  toast('Solicitud de GR descargada.');
+  return blob;
+}
+
+async function generarInformeTrazabilidad(dt, entry) {
+  log('Generando Informe de Trazabilidad para ' + dt.label + '…');
+  const f = entry.fields;
+  const matched = matchSoporte(entry);
+  const get1 = (key) => (matched[key] && matched[key][0]) ? matched[key][0].fields : null;
+
+  const solicitud = get1('solicitudCombustible');
+  const permiso = get1('permisoTrabajo');
+  const fatiga = get1('testFatiga');
+  const ats = get1('ats');
+  const guiaPetro = get1('guiaRemisionPetro') || get1('guiaElectronicaPetro');
+  const guiaTeckno = get1('guiaRemisionTeckno');
+  const sellos = get1('bitacoraSellos');
+  const calidad = get1('informeCalidad');
+  const varillajes = matched['controlVarillaje'] || [];
+  const varillajeInicial = varillajes.find((e) => (e.fields.momento || '').toUpperCase().startsWith('INIC')) || varillajes[0];
+  const varillajeFinal = varillajes.find((e) => (e.fields.momento || '').toUpperCase().startsWith('FIN'));
+  const calibracion = get1('tablaCalibracion');
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'letter' });
+  const guinda = [169, 59, 60];
+  const grey = [68, 68, 68];
+  let page = 1;
+
+  function header() {
+    doc.setFillColor(guinda[0], guinda[1], guinda[2]);
+    doc.rect(0, 0, 216, 20, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13);
+    doc.text('TECKNOLOGISTIC S.A.', 12, 9);
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'normal');
+    doc.text('Informe de Carga, Trazabilidad, Entrega y Liberación', 12, 15);
+    doc.setFontSize(7.5);
+    doc.text('Código: F01-PO-8.2-TECK-APP', 150, 8);
+    doc.text('Fecha: ' + (f.fecha || ''), 150, 12);
+    doc.text('Guía Teckno: ' + (f.guiaTeckno || 'N/A'), 150, 16);
+  }
+  function footer() {
+    doc.setDrawColor(guinda[0], guinda[1], guinda[2]);
+    doc.line(12, 275, 204, 275);
+    doc.setFontSize(7);
+    doc.setTextColor(grey[0], grey[1], grey[2]);
+    doc.text('Generado automáticamente desde la App de Campo Tecknologistic a partir de documentos escaneados.', 12, 280);
+    doc.text('Página ' + page, 204, 280, { align: 'right' });
+  }
+  function sectionTitle(txt, y) {
+    doc.setTextColor(guinda[0], guinda[1], guinda[2]);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11.5);
+    doc.text(txt, 12, y);
+    return y + 5;
+  }
+  function newPageIfNeeded(y, needed) {
+    if (y + needed > 268) { footer(); doc.addPage(); page++; header(); return 26; }
+    return y;
+  }
+
+  header();
+  let y = 28;
+
+  // 1. DATOS GENERALES
+  y = sectionTitle('1. Datos Generales', y);
+  doc.autoTable({
+    startY: y,
+    theme: 'plain',
+    styles: { font: 'helvetica', fontSize: 9, textColor: grey },
+    body: [
+      ['Operación a realizar', 'Descarga de combustible — ' + fieldLine(f, 'equipo') + ' hacia ' + fieldLine(f, 'pozo')],
+      ['Placa / Tanquero', fieldLine(f, 'placa')],
+      ['Supervisor de campo', fieldLine(f, 'autorizado')],
+      ['Recibe en destino', fieldLine(f, 'recibe') + (f.cedulaRecibe ? ' (CI ' + f.cedulaRecibe + ')' : '')],
+      ['Entregado por', fieldLine(f, 'entregadoPor') + (f.cedulaEntregadoPor ? ' (CI ' + f.cedulaEntregadoPor + ')' : '')],
+      ['Empresa / Segmento', fieldLine(f, 'empresa') + ' — ' + fieldLine(f, 'segmento')],
+      ['Solicitud de origen (Pedido GR)', solicitud ? ('PO ' + fieldLine(solicitud, 'po') + ' · Factura ' + fieldLine(solicitud, 'factura')) : 'No se encontró solicitud escaneada para esta guía/fecha'],
+      ['Permiso de trabajo', permiso ? ('N° ' + fieldLine(permiso, 'numeroPermiso') + ' · Terminado: ' + fieldLine(permiso, 'trabajoTerminado')) : 'No se adjuntó permiso de trabajo'],
+      ['Test de fatiga del conductor', fatiga ? (fieldLine(fatiga, 'conductor') + ' · Resultado: ' + fieldLine(fatiga, 'resultado')) : 'No se adjuntó test de fatiga'],
+      ['ATS (Análisis de Seguridad)', ats ? ('Riesgo más alto: ' + fieldLine(ats, 'nivelRiesgo') + ' · Aprobado por: ' + fieldLine(ats, 'aprobadoPor')) : 'No se adjuntó ATS'],
+    ],
+    columnStyles: { 0: { fontStyle: 'bold', cellWidth: 55 } },
+    margin: { left: 12, right: 12 },
+  });
+  y = doc.lastAutoTable.finalY + 6;
+
+  // 2. CARGA
+  y = newPageIfNeeded(y, 40);
+  y = sectionTitle('2. Carga — Certificados volumétricos', y);
+  doc.autoTable({
+    startY: y,
+    theme: 'plain',
+    styles: { font: 'helvetica', fontSize: 9, textColor: grey },
+    body: [
+      ['Guía de remisión Petroecuador', guiaPetro ? ('N° ' + fieldLine(guiaPetro, 'numeroGuia') + ' · ' + fieldLine(guiaPetro, 'volumen') + ' gl · ' + fieldLine(guiaPetro, 'producto')) : 'No se adjuntó guía de remisión Petroecuador'],
+      ['Sellos colocados', sellos ? ('Desde ' + fieldLine(sellos, 'selloColocado') + ' — Compartimento ' + fieldLine(sellos, 'compartimento')) : 'No se adjuntó bitácora de sellos'],
+      ['Responsable de sellos', sellos ? fieldLine(sellos, 'responsable') : 'N/D'],
+    ],
+    columnStyles: { 0: { fontStyle: 'bold', cellWidth: 55 } },
+    margin: { left: 12, right: 12 },
+  });
+  y = doc.lastAutoTable.finalY + 6;
+
+  // 3. VIAJE
+  y = newPageIfNeeded(y, 30);
+  y = sectionTitle('3. Viaje', y);
+  doc.autoTable({
+    startY: y,
+    theme: 'plain',
+    styles: { font: 'helvetica', fontSize: 9, textColor: grey },
+    body: [
+      ['Kilometraje', fieldLine(f, 'kilometraje')],
+      ['Contador inicial / final', fieldLine(f, 'contadorInicial') + '  →  ' + fieldLine(f, 'contadorFinal')],
+      ['Cantidad entregada (medida)', (isFinite(Number(f.contadorFinal) - Number(f.contadorInicial)) ? (Number(f.contadorFinal) - Number(f.contadorInicial)).toFixed(1) + ' gl' : 'N/D')],
+      ['Calibración del tanquero', calibracion ? ('Válida hasta ' + fieldLine(calibracion, 'vigenciaHasta') + ' · ' + fieldLine(calibracion, 'laboratorio')) : 'No se adjuntó certificado de calibración'],
+    ],
+    columnStyles: { 0: { fontStyle: 'bold', cellWidth: 55 } },
+    margin: { left: 12, right: 12 },
+  });
+  y = doc.lastAutoTable.finalY + 6;
+
+  // 4. DESCARGA
+  y = newPageIfNeeded(y, 45);
+  y = sectionTitle('4. Descarga', y);
+  const manholeRows = (varillajeInicial) ? [1, 2, 3, 4].map((n) => [
+    'Manhole ' + n,
+    fieldLine(varillajeInicial.fields, 'manhole' + n + 'Cm') + ' cm',
+    fieldLine(varillajeInicial.fields, 'manhole' + n + 'Gal') + ' gl',
+  ]) : [['Sin control de varillaje inicial adjunto', '-', '-']];
+  doc.autoTable({
+    startY: y,
+    head: [['Varillaje inicial de descarga', 'Medida (cm)', 'Cantidad (gal)']],
+    body: manholeRows,
+    headStyles: { fillColor: guinda, textColor: 255, fontSize: 8.5 },
+    styles: { font: 'helvetica', fontSize: 8.5 },
+    margin: { left: 12, right: 12 },
+  });
+  y = doc.lastAutoTable.finalY + 4;
+  doc.autoTable({
+    startY: y,
+    theme: 'plain',
+    styles: { font: 'helvetica', fontSize: 9, textColor: grey },
+    body: [
+      ['Informe de calidad de combustible', calidad ? ('N° ' + fieldLine(calidad, 'numeroInforme') + ' · Resultado: ' + fieldLine(calidad, 'resultado')) : 'No se adjuntó informe de calidad'],
+      ['Guía de remisión de empresa contratista', guiaTeckno ? ('N° ' + fieldLine(guiaTeckno, 'numeroGuia')) : 'No se adjuntó'],
+    ],
+    columnStyles: { 0: { fontStyle: 'bold', cellWidth: 55 } },
+    margin: { left: 12, right: 12 },
+  });
+  y = doc.lastAutoTable.finalY + 6;
+
+  // 5. LIBERACIÓN
+  y = newPageIfNeeded(y, 45);
+  y = sectionTitle('5. Liberación', y);
+  const manholeRowsFinal = (varillajeFinal) ? [1, 2, 3, 4].map((n) => [
+    'Manhole ' + n,
+    fieldLine(varillajeFinal.fields, 'manhole' + n + 'Cm') + ' cm',
+    fieldLine(varillajeFinal.fields, 'manhole' + n + 'Gal') + ' gl',
+  ]) : [['Sin control de varillaje de liberación adjunto', '-', '-']];
+  doc.autoTable({
+    startY: y,
+    head: [['Varillaje final de descarga', 'Medida (cm)', 'Cantidad (gal)']],
+    body: manholeRowsFinal,
+    headStyles: { fillColor: guinda, textColor: 255, fontSize: 8.5 },
+    styles: { font: 'helvetica', fontSize: 8.5 },
+    margin: { left: 12, right: 12 },
+  });
+  y = doc.lastAutoTable.finalY + 6;
+
+  // 6. CHECKLIST DE ANEXOS
+  y = newPageIfNeeded(y, 60);
+  y = sectionTitle('6. Checklist documental (Anexos)', y);
+  const checklist = DOC_TYPES.filter((d) => d.category === 'soporte').map((d) => {
+    const found = matched[d.key] && matched[d.key].length > 0;
+    return [d.label, found ? 'ADJUNTO' : 'PENDIENTE'];
+  });
+  doc.autoTable({
+    startY: y,
+    head: [['Documento de soporte', 'Estado']],
+    body: checklist,
+    headStyles: { fillColor: guinda, textColor: 255, fontSize: 8.5 },
+    styles: { font: 'helvetica', fontSize: 8.5 },
+    columnStyles: { 1: { halign: 'center', cellWidth: 30 } },
+    didParseCell: (data) => {
+      if (data.section === 'body' && data.column.index === 1) {
+        data.cell.styles.textColor = data.cell.raw === 'ADJUNTO' ? [30, 122, 52] : [179, 38, 30];
+        data.cell.styles.fontStyle = 'bold';
+      }
+    },
+    margin: { left: 12, right: 12 },
+  });
+  y = doc.lastAutoTable.finalY + 8;
+
+  // 7. CONCLUSIONES
+  y = newPageIfNeeded(y, 30);
+  y = sectionTitle('7. Conclusiones y observaciones técnicas', y);
+  const pendientes = checklist.filter((c) => c[1] === 'PENDIENTE').map((c) => c[0]);
+  const cantidadMedida = isFinite(Number(f.contadorFinal) - Number(f.contadorInicial)) ? (Number(f.contadorFinal) - Number(f.contadorInicial)).toFixed(1) : 'N/D';
+  const conclusion =
+    'El conductor ' + fieldLine(f, 'entregadoPor') + ' realizó la entrega de combustible con el vehículo/tanquero ' +
+    fieldLine(f, 'placa') + ' hacia ' + fieldLine(f, 'pozo') + ' (' + fieldLine(f, 'empresa') + '), registrando ' +
+    cantidadMedida + ' galones según contador (' + fieldLine(f, 'contadorInicial') + ' → ' + fieldLine(f, 'contadorFinal') + '). ' +
+    (pendientes.length
+      ? 'Este informe quedó incompleto respecto de los siguientes documentos, que deben escanearse para cerrar la trazabilidad: ' + pendientes.join(', ') + '.'
+      : 'Todos los documentos de soporte esperados para esta trazabilidad fueron adjuntados y conciliados.');
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(grey[0], grey[1], grey[2]);
+  const lines = doc.splitTextToSize(conclusion, 192);
+  doc.text(lines, 12, y);
+
+  footer();
+  const blob = doc.output('blob');
+  const nombre = 'Trazabilidad_' + (f.guiaTeckno && f.guiaTeckno !== 'N/A' ? f.guiaTeckno : (f.placa || 'doc')) + '_' + (f.fecha || '') + '.pdf';
+  descargarBlob(blob, nombre);
+  log('✔ Informe de Trazabilidad generado' + (pendientes.length ? ' (con ' + pendientes.length + ' documento(s) pendiente(s))' : ' (completo)') + '.', pendientes.length ? 'err' : 'ok');
+  toast('Informe de Trazabilidad descargado.' + (pendientes.length ? ' Faltan documentos por escanear.' : ''));
+  return blob;
+}
+
+/* =========================================================================
+   GENERACIÓN DE EXCEL DIARIO (formato Informe, con fórmulas)
+   ========================================================================= */
+const INFORME_HEADERS = [
+  'Fecha', 'Factura', 'Nota de entrega', 'Guía Teckno', 'Guía Petro', 'Empresa', 'Segmento',
+  'Pozo', 'Equipo', 'Placa', 'Kilometraje', 'Autorizado', 'Recibe', 'Cedula', 'Entregado Por',
+  'Cedula entregado por', 'L3 Emissions Source', 'Contador inicial', 'Contador final',
+  'Cantidad entregada', 'Ingreso', 'Egreso', 'Valor Unitario', 'Fecha Emisión',
+  'Cantidad facturada total', 'Stock', 'Excedente', 'Despacho de excedente', 'columna 2',
+  'Faltante', 'Volumen Documento (declarado)', 'Tipo de Documento',
+];
+// Esta app escribe exactamente en las columnas B:AD que usa REPORTE_DIARIO_COMBUSTIBLE_2026.xlsm
+// (para poder copiar/pegar filas directo a la plantilla oficial) y agrega 3 columnas propias al
+// final (AE:AG) — Faltante, Volumen Documento y Tipo de Documento — que no pisan nada existente.
+const START_COL = 2; // Fecha empieza en columna B, igual que la plantilla oficial
+const GUINDA_ARGB = 'FFA93B3C';
+const WHITE_ARGB = 'FFFFFFFF';
+const LIGHT_ARGB = 'FFF7E9E9';
+
+function corporateHeaderStyle(cell) {
+  cell.font = { name: 'Georgia', bold: true, color: { argb: WHITE_ARGB }, size: 10 };
+  cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: GUINDA_ARGB } };
+  cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+}
+
+function buildRowsFlat() {
+  const rows = [];
+  DOC_TYPES.forEach((dt) => {
+    if (dt.category === 'soporte') return; // los documentos de soporte no generan filas de movimiento
+    state.documentos[dt.key].forEach((entry) => {
+      if (entry.status !== 'procesado') return;
+      rows.push({ tipo: dt, entry });
+    });
+  });
+  rows.sort((a, b) => (a.entry.fields.fecha || '').localeCompare(b.entry.fields.fecha || ''));
+  return rows;
+}
+
+function buildSoporteRows() {
+  const rows = [];
+  DOC_TYPES.forEach((dt) => {
+    if (dt.category !== 'soporte') return;
+    state.documentos[dt.key].forEach((entry) => {
+      if (entry.status !== 'procesado') return;
+      rows.push({ tipo: dt, entry });
+    });
+  });
+  rows.sort((a, b) => (a.entry.fields.fecha || '').localeCompare(b.entry.fields.fecha || ''));
+  return rows;
+}
+
+function addSoporteSheet(wb) {
+  const soporteRows = buildSoporteRows();
+  const ws = wb.addWorksheet('DOCUMENTOS_SOPORTE');
+  const headers = ['Fecha', 'Tipo de Documento', 'Detalle'];
+  headers.forEach((h, i) => { const cell = ws.getRow(1).getCell(i + 1); cell.value = h; corporateHeaderStyle(cell); });
+  soporteRows.forEach((x, i) => {
+    const f = x.entry.fields;
+    const fieldDefs = getFieldsFor(x.tipo.key);
+    const detalle = fieldDefs
+      .filter(([key]) => key !== 'fecha')
+      .map(([key, label]) => label + ': ' + (f[key] !== '' && f[key] != null ? f[key] : 'N/A'))
+      .join('  |  ');
+    const row = ws.getRow(i + 2);
+    row.getCell(1).value = f.fecha || '';
+    row.getCell(2).value = x.tipo.label;
+    row.getCell(3).value = detalle;
+  });
+  ws.getColumn(1).width = 13;
+  ws.getColumn(2).width = 30;
+  ws.getColumn(3).width = 100;
+  ws.getColumn(3).alignment = { wrapText: true };
+  return soporteRows.length;
+}
+
+async function generarExcelDiario() {
+  const rows = buildRowsFlat();
+  if (!rows.length) {
+    toast('No hay documentos procesados para incluir.');
+    return;
+  }
+  log('Generando Excel diario…');
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'Tecknologistic S.A. — App de Campo';
+  const ws = wb.addWorksheet('Informe');
+
+  ws.mergeCells('A1:C1');
+  ws.getCell('A1').value = 'TECKNOLOGISTIC S.A.';
+  ws.getCell('A1').font = { name: 'Georgia', bold: true, size: 14, color: { argb: GUINDA_ARGB } };
+  ws.mergeCells('D1:P1');
+  ws.getCell('D1').value = 'INFORME DIARIO — mismo formato de columnas que REPORTE_DIARIO_COMBUSTIBLE_2026.xlsm · ' + new Date().toLocaleString('es-EC');
+  ws.getCell('D1').font = { size: 8, italic: true, color: { argb: 'FF767676' } };
+
+  const headerRowIdx = 3;
+  const headerRow = ws.getRow(headerRowIdx);
+  INFORME_HEADERS.forEach((h, i) => {
+    const cell = headerRow.getCell(START_COL + i);
+    cell.value = h;
+    corporateHeaderStyle(cell);
+  });
+  headerRow.height = 30;
+  ws.views = [{ state: 'frozen', ySplit: headerRowIdx, xSplit: 1 }];
+
+  // Stock inicial configurable (columna B, fila 2)
+  ws.getCell('A2').value = 'Stock inicial del día (gl):';
+  ws.getCell('A2').font = { bold: true, size: 9 };
+  ws.getCell('B2').value = 0;
+  ws.getCell('B2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF2CC' } };
+
+  // columnas: B Fecha, C Factura, D Nota entrega, E Guía Teckno, F Guía Petro, G Empresa, H Segmento,
+  // I Pozo, J Equipo, K Placa, L Kilometraje, M Autorizado, N Recibe, O Cedula, P Entregado Por,
+  // Q Cedula entregado por, R L3 Emissions Source, S Contador inicial, T Contador final,
+  // U Cantidad entregada, V Ingreso, W Egreso, X Valor Unitario, Y Fecha Emisión,
+  // Z Cantidad facturada total, AA Stock, AB Excedente, AC Despacho excedente, AD columna2,
+  // AE Faltante, AF Volumen Documento, AG Tipo de Documento
+  let r = headerRowIdx + 1;
+  rows.forEach(({ tipo, entry }, idx) => {
+    const f = entry.fields;
+    const isIng = tipo.isIngreso;
+    const row = ws.getRow(r);
+    const set = (offset, value) => { row.getCell(START_COL + offset).value = value; };
+
+    set(0, f.fecha || '');                                                     // B Fecha
+    set(1, isIng ? (f.numeroFactura || '') : (f.factura || 'N/A'));            // C Factura
+    set(2, isIng ? '' : (f.notaEntrega || 'N/A'));                             // D Nota de entrega
+    set(3, isIng ? '' : (f.guiaTeckno || 'N/A'));                              // E Guía Teckno
+    set(4, f.guiaPetro || (isIng ? '' : 'N/A'));                               // F Guía Petro
+    set(5, isIng ? (f.proveedor || 'PRIMAX') : (f.empresa || ''));             // G Empresa
+    set(6, isIng ? tipo.defaultSegmento : (f.segmento || tipo.defaultSegmento)); // H Segmento
+    set(7, isIng ? 'N/A' : (f.pozo || 'N/A'));                                 // I Pozo
+    set(8, isIng ? 'TANQUERO STOCK' : (f.equipo || ''));                       // J Equipo
+    set(9, isIng ? 'N/A' : (f.placa || 'N/A'));                                // K Placa
+    set(10, isIng ? 'N/A' : (f.kilometraje !== '' && f.kilometraje != null ? (Number(f.kilometraje) || f.kilometraje) : 'N/A')); // L Kilometraje
+    set(11, isIng ? '' : (f.autorizado || ''));                                // M Autorizado
+    set(12, isIng ? '' : (f.recibe || ''));                                    // N Recibe
+    set(13, isIng ? '' : (f.cedulaRecibe || ''));                              // O Cedula
+    set(14, isIng ? '' : (f.entregadoPor || ''));                              // P Entregado Por
+    set(15, isIng ? '' : (f.cedulaEntregadoPor || ''));                        // Q Cedula entregado por
+    set(16, 'N/A');                                                            // R L3 Emissions Source (clasificación manual/ESG, no proviene del documento escaneado)
+
+    const ci = isIng ? 'N/A' : (f.contadorInicial !== '' && f.contadorInicial != null ? Number(f.contadorInicial) : 'N/A');
+    const cf = isIng ? 'N/A' : (f.contadorFinal !== '' && f.contadorFinal != null ? Number(f.contadorFinal) : 'N/A');
+    set(17, ci); // S Contador inicial
+    set(18, cf); // T Contador final
+
+    const rIdx = r;
+    const colLetter = (offset) => colLetterFromIndex(START_COL + offset);
+    const L = {
+      contadorInicial: colLetter(17), contadorFinal: colLetter(18), cantidadEntregada: colLetter(19),
+      ingreso: colLetter(20), egreso: colLetter(21), stock: colLetter(25), volDoc: colLetter(30),
+    };
+
+    if (!isIng && typeof ci === 'number' && typeof cf === 'number') {
+      row.getCell(START_COL + 19).value = { formula: L.contadorFinal + rIdx + '-' + L.contadorInicial + rIdx };
+    } else {
+      row.getCell(START_COL + 19).value = isIng ? '' : 'N/A'; // U Cantidad entregada
+    }
+
+    // X Valor Unitario, Y Fecha Emisión, Z Cantidad facturada total (solo para ingresos/facturas)
+    set(22, isIng ? (Number(f.precioUnitario) || '') : '');
+    set(23, isIng ? (f.fecha || '') : '');
+    set(24, isIng ? (Number(f.volumenFacturado) || '') : '');
+
+    const volDoc = f.volumenDocumento !== '' && f.volumenDocumento != null ? Number(f.volumenDocumento) : (isIng ? Number(f.volumenFacturado) || 0 : null);
+    set(30, volDoc != null ? volDoc : ''); // AF Volumen Documento (declarado)
+
+    if (isIng) {
+      set(20, Number(f.volumenFacturado) || 0); // V Ingreso
+      set(21, ''); // W Egreso
+    } else {
+      set(20, '');
+      row.getCell(START_COL + 21).value = { formula: 'IF(' + L.cantidadEntregada + rIdx + '="N/A",0,' + L.cantidadEntregada + rIdx + ')' }; // W Egreso
+    }
+
+    const prevStockCell = idx === 0 ? 'B2' : L.stock + (rIdx - 1);
+    row.getCell(START_COL + 25).value = { // AA Stock
+      formula: prevStockCell + '+IF(' + L.ingreso + rIdx + '="",0,' + L.ingreso + rIdx + ')-IF(' + L.egreso + rIdx + '="",0,' + L.egreso + rIdx + ')',
+    };
+
+    row.getCell(START_COL + 26).value = { // AB Excedente
+      formula: 'IF(AND(ISNUMBER(' + L.cantidadEntregada + rIdx + '),' + L.volDoc + rIdx + '<>""),IF((' + L.cantidadEntregada + rIdx + '-' + L.volDoc + rIdx + ')>0,' + L.cantidadEntregada + rIdx + '-' + L.volDoc + rIdx + ',0),0)',
+    };
+    set(27, ''); // AC Despacho de excedente
+    set(28, ''); // AD columna 2
+    row.getCell(START_COL + 29).value = { // AE Faltante
+      formula: 'IF(AND(ISNUMBER(' + L.cantidadEntregada + rIdx + '),' + L.volDoc + rIdx + '<>""),IF((' + L.cantidadEntregada + rIdx + '-' + L.volDoc + rIdx + ')<0,-(' + L.cantidadEntregada + rIdx + '-' + L.volDoc + rIdx + '),0),0)',
+    };
+    set(31, tipo.label); // AG Tipo de Documento
+
+    if (idx % 2 === 1) {
+      for (let c = START_COL; c <= START_COL + 31; c++) row.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: LIGHT_ARGB } };
+    }
+    r++;
+  });
+
+  ws.autoFilter = { from: { row: headerRowIdx, column: START_COL }, to: { row: r - 1, column: START_COL + 31 } };
+  const widths = [12, 16, 13, 12, 13, 18, 18, 14, 14, 11, 11, 16, 16, 13, 16, 13, 22, 13, 13, 14, 10, 10, 11, 13, 14, 10, 10, 14, 10, 10, 16, 20];
+  widths.forEach((w, i) => { ws.getColumn(START_COL + i).width = w; });
+
+  const nSoporte = addSoporteSheet(wb);
+
+  const buffer = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const fecha = new Date().toISOString().slice(0, 10);
+  descargarBlob(blob, 'Informe_Diario_' + fecha + '.xlsx');
+  log('✔ Excel diario generado (' + rows.length + ' movimientos, ' + nSoporte + ' documentos de soporte).', 'ok');
+  toast('Excel diario descargado.');
+  return blob;
+}
+
+/* =========================================================================
+   INFORME MENSUAL (Excel multi-hoja + PDF ejecutivo)
+   ========================================================================= */
+function computeMonthlyAggregates() {
+  const ingresos = [];
+  const egresos = [];
+  DOC_TYPES.forEach((dt) => {
+    if (dt.category === 'soporte') return;
+    state.documentos[dt.key].forEach((entry) => {
+      if (entry.status !== 'procesado') return;
+      if (dt.category === 'ingreso') {
+        ingresos.push({ tipo: dt, entry });
+      } else {
+        egresos.push({ tipo: dt, entry });
+      }
+    });
+  });
+  const totalIngresos = ingresos.reduce((s, x) => s + (Number(x.entry.fields.volumenFacturado) || 0), 0);
+  const totalEgresos = egresos.reduce((s, x) => {
+    const ci = Number(x.entry.fields.contadorInicial);
+    const cf = Number(x.entry.fields.contadorFinal);
+    const cant = (!isNaN(ci) && !isNaN(cf)) ? (cf - ci) : (Number(x.entry.fields.volumenDocumento) || 0);
+    return s + cant;
+  }, 0);
+
+  const porDestino = {};
+  egresos.forEach((x) => {
+    const key = (x.entry.fields.pozo && x.entry.fields.pozo !== 'N/A') ? x.entry.fields.pozo : (x.entry.fields.empresa || 'SIN DESTINO');
+    const ci = Number(x.entry.fields.contadorInicial);
+    const cf = Number(x.entry.fields.contadorFinal);
+    const cant = (!isNaN(ci) && !isNaN(cf)) ? (cf - ci) : (Number(x.entry.fields.volumenDocumento) || 0);
+    porDestino[key] = (porDestino[key] || 0) + cant;
+  });
+
+  return { ingresos, egresos, totalIngresos, totalEgresos, porDestino };
+}
+
+async function generarInformeMensual() {
+  const agg = computeMonthlyAggregates();
+  if (!agg.ingresos.length && !agg.egresos.length) {
+    toast('No hay documentos procesados para el informe mensual.');
+    return;
+  }
+  log('Generando Informe Mensual (Excel + PDF)…');
+
+  const excelBlob = await generarExcelMensual(agg);
+  const pdfBlob = await generarPdfMensual(agg);
+
+  descargarBlob(excelBlob, 'Reporte_Mensual_' + state.monthKey + '.xlsx');
+  descargarBlob(pdfBlob, 'Reporte_Ejecutivo_' + state.monthKey + '.pdf');
+
+  log('✔ Informe mensual generado (Excel + PDF).', 'ok');
+  toast('Informe mensual descargado (Excel + PDF).');
+  return { excelBlob, pdfBlob };
+}
+
+async function generarExcelMensual(agg) {
+  const wb = new ExcelJS.Workbook();
+
+  // ---- Dashboard ----
+  const wsD = wb.addWorksheet('DASHBOARD');
+  wsD.mergeCells('A1:F2');
+  wsD.getCell('A1').value = 'TECKNOLOGISTIC S.A. — DASHBOARD GERENCIAL · ' + state.monthKey;
+  wsD.getCell('A1').font = { name: 'Georgia', bold: true, size: 15, color: { argb: WHITE_ARGB } };
+  wsD.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: GUINDA_ARGB } };
+  wsD.getCell('A1').alignment = { vertical: 'middle', indent: 1 };
+  for (let c = 1; c <= 6; c++) {
+    wsD.getRow(1).getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: GUINDA_ARGB } };
+    wsD.getRow(2).getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: GUINDA_ARGB } };
+  }
+  const kpis = [
+    ['Galones recibidos', agg.totalIngresos],
+    ['Galones entregados', agg.totalEgresos],
+    ['Diferencia (stock generado)', agg.totalIngresos - agg.totalEgresos],
+    ['N° documentos ingreso', agg.ingresos.length],
+    ['N° documentos egreso', agg.egresos.length],
+  ];
+  let r = 4;
+  kpis.forEach(([label, val]) => {
+    wsD.getCell('A' + r).value = label;
+    wsD.getCell('A' + r).font = { bold: true };
+    wsD.getCell('C' + r).value = typeof val === 'number' ? Math.round(val * 100) / 100 : val;
+    wsD.getCell('C' + r).font = { bold: true, color: { argb: GUINDA_ARGB }, size: 13 };
+    r++;
+  });
+  r += 1;
+  wsD.getCell('A' + r).value = 'DISTRIBUCIÓN POR DESTINO';
+  wsD.getCell('A' + r).font = { bold: true, color: { argb: GUINDA_ARGB } };
+  r++;
+  wsD.getCell('A' + r).value = 'Destino';
+  wsD.getCell('B' + r).value = 'Galones';
+  corporateHeaderStyle(wsD.getCell('A' + r));
+  corporateHeaderStyle(wsD.getCell('B' + r));
+  r++;
+  Object.entries(agg.porDestino).sort((a, b) => b[1] - a[1]).forEach(([k, v]) => {
+    wsD.getCell('A' + r).value = k;
+    wsD.getCell('B' + r).value = Math.round(v * 100) / 100;
+    r++;
+  });
+  wsD.getColumn(1).width = 30;
+  wsD.getColumn(2).width = 16;
+  wsD.getColumn(3).width = 16;
+
+  // ---- Detalle Ingresos (Facturas) ----
+  const wsI = wb.addWorksheet('FACTURAS_PRIMAX');
+  const ingHeaders = ['Fecha', 'N° Factura', 'Volumen Facturado (gl)', 'Precio Unitario', 'Costo Total', 'Guía Petro', 'Proveedor'];
+  ingHeaders.forEach((h, i) => { const cell = wsI.getRow(1).getCell(i + 1); cell.value = h; corporateHeaderStyle(cell); });
+  agg.ingresos.forEach((x, i) => {
+    const f = x.entry.fields;
+    const row = wsI.getRow(i + 2);
+    row.getCell(1).value = f.fecha || '';
+    row.getCell(2).value = f.numeroFactura || '';
+    row.getCell(3).value = Number(f.volumenFacturado) || 0;
+    row.getCell(4).value = Number(f.precioUnitario) || 0;
+    row.getCell(5).value = { formula: 'C' + (i + 2) + '*D' + (i + 2) };
+    row.getCell(6).value = f.guiaPetro || '';
+    row.getCell(7).value = f.proveedor || '';
+  });
+  [12, 16, 18, 14, 14, 16, 16].forEach((w, i) => { wsI.getColumn(i + 1).width = w; });
+
+  // ---- Detalle Egresos (Trazabilidad) ----
+  const wsE = wb.addWorksheet('TRAZABILIDAD_EGRESOS');
+  const egHeaders = ['Fecha', 'Tipo Documento', 'Empresa', 'Segmento', 'Pozo/Destino', 'Equipo', 'Placa',
+    'Contador Inicial', 'Contador Final', 'Cantidad Entregada (gl)', 'Autorizado', 'Recibe', 'Entregado Por'];
+  egHeaders.forEach((h, i) => { const cell = wsE.getRow(1).getCell(i + 1); cell.value = h; corporateHeaderStyle(cell); });
+  agg.egresos.forEach((x, i) => {
+    const f = x.entry.fields;
+    const rr = i + 2;
+    const row = wsE.getRow(rr);
+    row.getCell(1).value = f.fecha || '';
+    row.getCell(2).value = x.tipo.label;
+    row.getCell(3).value = f.empresa || '';
+    row.getCell(4).value = f.segmento || '';
+    row.getCell(5).value = f.pozo || '';
+    row.getCell(6).value = f.equipo || '';
+    row.getCell(7).value = f.placa || '';
+    const ci = Number(f.contadorInicial);
+    const cf = Number(f.contadorFinal);
+    row.getCell(8).value = !isNaN(ci) ? ci : 'N/A';
+    row.getCell(9).value = !isNaN(cf) ? cf : 'N/A';
+    if (!isNaN(ci) && !isNaN(cf)) {
+      row.getCell(10).value = { formula: 'I' + rr + '-H' + rr };
+    } else {
+      row.getCell(10).value = Number(f.volumenDocumento) || 0;
+    }
+    row.getCell(11).value = f.autorizado || '';
+    row.getCell(12).value = f.recibe || '';
+    row.getCell(13).value = f.entregadoPor || '';
+  });
+  [12, 20, 18, 16, 16, 14, 12, 13, 13, 15, 16, 16, 16].forEach((w, i) => { wsE.getColumn(i + 1).width = w; });
+
+  addSoporteSheet(wb);
+
+  const buffer = await wb.xlsx.writeBuffer();
+  return new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+async function generarPdfMensual(agg) {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'letter' });
+  const guinda = [169, 59, 60];
+  const grey = [68, 68, 68];
+
+  function header() {
+    doc.setFillColor(guinda[0], guinda[1], guinda[2]);
+    doc.rect(0, 0, 216, 20, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(15);
+    doc.text('TECKNOLOGISTIC S.A.', 12, 10);
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'normal');
+    doc.text('Reporte Ejecutivo Mensual de Combustible · Periodo: ' + state.monthKey, 12, 16);
+  }
+  header();
+
+  doc.setTextColor(grey[0], grey[1], grey[2]);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.text('RESUMEN EJECUTIVO', 12, 30);
+
+  doc.autoTable({
+    startY: 34,
+    head: [['Indicador', 'Valor']],
+    body: [
+      ['Galones recibidos (facturas)', agg.totalIngresos.toFixed(2)],
+      ['Galones entregados (destinos)', agg.totalEgresos.toFixed(2)],
+      ['Diferencia (stock generado en el periodo)', (agg.totalIngresos - agg.totalEgresos).toFixed(2)],
+      ['N° de facturas de ingreso', String(agg.ingresos.length)],
+      ['N° de movimientos de egreso', String(agg.egresos.length)],
+      ['N° de documentos de soporte (guías, sellos, calidad)', String(buildSoporteRows().length)],
+    ],
+    headStyles: { fillColor: guinda, textColor: 255 },
+    styles: { font: 'helvetica', fontSize: 9 },
+    margin: { left: 12, right: 12 },
+  });
+
+  let y = doc.lastAutoTable.finalY + 10;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.text('DISTRIBUCIÓN POR DESTINO', 12, y);
+
+  const destRows = Object.entries(agg.porDestino).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, v.toFixed(2)]);
+  doc.autoTable({
+    startY: y + 4,
+    head: [['Pozo / Destino', 'Galones']],
+    body: destRows.length ? destRows : [['Sin datos', '0.00']],
+    headStyles: { fillColor: guinda, textColor: 255 },
+    styles: { font: 'helvetica', fontSize: 9 },
+    margin: { left: 12, right: 12 },
+  });
+
+  y = doc.lastAutoTable.finalY + 12;
+  if (y > 240) { doc.addPage(); header(); y = 30; }
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.text('CONTROL DE APROBACIÓN', 12, y);
+  doc.autoTable({
+    startY: y + 4,
+    head: [['Elaborado por', 'Revisado por', 'Aprobado por']],
+    body: [['Anahí Díaz — Asistente de Combustibles', 'Katheryne Mena — Coordinadora QHSE', 'Jorge Montalvo — Gerente de Combustibles']],
+    headStyles: { fillColor: guinda, textColor: 255 },
+    styles: { font: 'helvetica', fontSize: 8.5 },
+    margin: { left: 12, right: 12 },
+  });
+
+  return doc.output('blob');
+}
+
+function descargarBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+/* =========================================================================
+   SUBIR A GOOGLE DRIVE (vía API de Claude + MCP de Drive, con respaldo manual)
+   ========================================================================= */
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function subirADrive() {
+  const agg = computeMonthlyAggregates();
+  if (!agg.ingresos.length && !agg.egresos.length) {
+    toast('No hay datos para subir todavía.');
+    return;
+  }
+  log('Preparando archivos para subir a Google Drive…');
+  try {
+    const excelBlob = await generarExcelMensual(agg);
+    const excelB64 = await blobToBase64(excelBlob);
+    const fileName = 'Reporte_Mensual_' + state.monthKey + '.xlsx';
+
+    log('Conectando con Google Drive…');
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 1000,
+        messages: [
+          {
+            role: 'user',
+            content:
+              'Sube un archivo a mi Google Drive raíz con nombre "' + fileName + '" ' +
+              'de tipo application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, ' +
+              'usando el siguiente contenido codificado en base64 (sin decodificarlo tú mismo, pásalo tal cual a la herramienta de creación de archivos): ' +
+              excelB64.slice(0, 120000) +
+              (excelB64.length > 120000 ? ' [contenido truncado por límite de mensaje]' : ''),
+          },
+        ],
+        mcp_servers: [
+          { type: 'url', url: 'https://drivemcp.googleapis.com/mcp/v1', name: 'google-drive' },
+        ],
+      }),
+    });
+
+    if (!response.ok) throw new Error('Respuesta no válida de la API (' + response.status + ')');
+    const data = await response.json();
+    const toolResults = (data.content || []).filter((b) => b.type === 'mcp_tool_result');
+    const textBlocks = (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join(' ');
+
+    if (toolResults.length > 0 || /subid|creado|listo|drive\.google\.com/i.test(textBlocks)) {
+      log('✔ Archivo enviado a Google Drive: ' + fileName, 'ok');
+      toast('Informe subido a Google Drive.');
+    } else {
+      throw new Error('No se confirmó la subida a Drive.');
+    }
+  } catch (e) {
+    log('⚠ No se pudo subir automáticamente a Drive: ' + e.message, 'err');
+    log('Se descargará el archivo para que lo subas manualmente desde la app de Google Drive.', 'err');
+    const agg2 = computeMonthlyAggregates();
+    const excelBlob = await generarExcelMensual(agg2);
+    descargarBlob(excelBlob, 'Reporte_Mensual_' + state.monthKey + '.xlsx');
+    toast('No se pudo subir automáticamente. Se descargó el archivo — súbelo manualmente a Drive.');
+  }
+}
+
+/* ---------------------------------------------------------------------
+   INIT
+   --------------------------------------------------------------------- */
+async function init() {
+  state.monthKey = todayMonthKey();
+  render();
+  await cargarMes(state.monthKey);
+  render();
+}
+init();
+
+</script>
+</body>
+</html>
